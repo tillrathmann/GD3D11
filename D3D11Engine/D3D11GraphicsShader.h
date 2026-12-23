@@ -10,7 +10,8 @@
 
 typedef size_t ConstantBufferSize;
 typedef size_t ConstantBufferSlot;
-constexpr size_t MAX_SHADER_CB = 6;
+// DE: scene shaders may also consume b0/b2, frame, fog and custom buffers.
+constexpr size_t MAX_SHADER_CB = D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT;
 constexpr size_t INVALID_SHADER_CB_SLOT = static_cast<size_t>(static_cast<int32_t>(-1));
 
 class D3D11GraphicsShader 

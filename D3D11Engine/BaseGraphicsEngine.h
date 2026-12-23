@@ -99,7 +99,8 @@ enum ERenderStage {
     DES_MAIN,
     DES_SHADOWMAP,
     DES_SHADOWMAP_CUBE,
-    DES_GHOST
+    DES_GHOST,
+    DES_DE_SCENE_SKIN // DE: late DX11 skinned color pass
 };
 
 struct ViewportInfo {

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include "Engine.h"
+#include "zCVob.h" // DE: world position for scene material sorting
 
 namespace {
     /** Pre-queue pass order, for the categoryMajor fallback. Approximate: quad marks used to be
@@ -11,6 +12,7 @@ namespace {
     constexpr uint8_t LegacyRank( ETransparentKind kind ) {
         switch ( kind ) {
         case ETransparentKind::AlphaVob:  return 0;
+        case ETransparentKind::DE_SceneSkin: // DE: share ghost rank in legacy category ordering
         case ETransparentKind::Ghost:     return 1;
         case ETransparentKind::Decal:     return 2;
         case ETransparentKind::QuadMark:  return 3;
@@ -47,25 +49,40 @@ void TransparencyQueue::BeginFrame() {
     WorldMeshes.clear();
     AlphaVobs.clear();
     GhostIndices.clear();
+    DE_SceneSkins.clear();
     Decals.clear();
     QuadMarks.clear();
     PolyStrips.clear();
 }
 
-void TransparencyQueue::AddWorldMesh( float distanceSq, EWorldTransparencyVariant variant, const MeshKey& key, MeshInfo* mesh ) {
+void TransparencyQueue::AddWorldMesh( float distanceSq, EWorldTransparencyVariant variant, const MeshKey& key, MeshInfo* mesh, uint8_t deInputs ) {
     Items.push_back( { distanceSq, MakeBatchKey( key.Material ), static_cast<uint32_t>(WorldMeshes.size()),
-        ETransparentKind::WorldMesh, static_cast<uint8_t>(variant) } );
+        ETransparentKind::WorldMesh, static_cast<uint8_t>(variant), deInputs } );
     WorldMeshes.push_back( { key, mesh } );
 }
 
-void TransparencyQueue::AddAlphaVob( float distanceSq, uint32_t batchIndex, uint32_t instanceIndex, uint32_t batchKey ) {
+void TransparencyQueue::AddAlphaVob( float distanceSq, uint32_t batchIndex, uint32_t instanceIndex, uint32_t batchKey, uint8_t deInputs ) {
     AddIndexed( distanceSq, ETransparentKind::AlphaVob, 0, batchIndex, instanceIndex, batchKey );
+    Items.back().DE_SceneInputs = deInputs;
 }
 
 void TransparencyQueue::AddIndexed( float distanceSq, ETransparentKind kind, uint8_t subKind,
     uint32_t index0, uint32_t index1, uint32_t batchKey ) {
     Items.push_back( { distanceSq, batchKey, static_cast<uint32_t>(AlphaVobs.size()), kind, subKind } );
     AlphaVobs.push_back( { index0, index1 } );
+}
+
+bool TransparencyQueue::DE_IsLateSkin( SkeletalVobInfo* vob ) const {
+    return !DE_SceneSkins.empty() && std::ranges::find( DE_SceneSkins, vob ) != DE_SceneSkins.end();
+}
+
+void TransparencyQueue::DE_AddSceneSkin( SkeletalVobInfo* vob, uint8_t deInputs ) {
+    if ( !deInputs ) return;
+    // A visible body can contain several tagged submeshes or be submitted twice.
+    if ( DE_IsLateSkin( vob ) ) return;
+    Items.push_back( { DistanceSqFromCamera( vob->Vob->GetPositionWorld() ), 0,
+        static_cast<uint32_t>(DE_SceneSkins.size()), ETransparentKind::DE_SceneSkin, 0, deInputs } );
+    DE_SceneSkins.push_back( vob );
 }
 
 void TransparencyQueue::AddGhost( float distanceSq, uint32_t transparencyVobIndex ) {

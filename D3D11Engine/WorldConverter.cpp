@@ -1324,7 +1324,7 @@ HRESULT WorldConverter::ConvertWorldMesh( zCPolygon** polys, unsigned int numPol
         // to skip sun and sky through vertex alpha 0, which only the blended passes read otherwise.
         const bool ignoreSun = !indoorLocation && matGroup != zMAT_GROUP_WATER && mat->GetIgnoreSunLight();
         const int alphaFunc = mat->GetAlphaFunc();
-        const bool opaque = !_tex
+        const bool opaque = !_tex && !it->first.Info->DE_Scene
             && ( it->first.Info->MaterialType == MaterialInfo::MT_None || it->first.Info->MaterialType == MaterialInfo::MT_SunBlocker )
             && ( alphaFunc <= zMAT_ALPHA_FUNC_NONE || alphaFunc == zMAT_ALPHA_FUNC_TEST )
             && !( alphaFunc == zMAT_ALPHA_FUNC_MAT_DEFAULT && zColor( mat->GetColor() ).bgra.alpha < 255 );
@@ -1927,6 +1927,7 @@ void WorldConverter::ExtractSkeletalMeshFromVob( zCModel* model, std::span<zCMes
             zCMaterial* mat = m->Material;
 
             SkeletalMeshInfo* mi = new SkeletalMeshInfo;
+            if ( mat ) mi->DE_Scene = Engine::GAPI->GetMaterialInfoFrom( mat )->DE_Scene;
             mi->Vertices = std::move(vertices);
             mi->Indices = std::move(indices);
             mi->visual = s;

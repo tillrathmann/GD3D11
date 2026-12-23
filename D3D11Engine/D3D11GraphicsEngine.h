@@ -3,6 +3,7 @@
 #include "GothicAPI.h"
 #include "RGTextureDesc.h"
 #include "ConstantBufferPool.h"
+#include "DE_SceneMaterial.h"
 #include <functional>
 #include <array>
 #include "D3D11TracyDebug.h"
@@ -256,6 +257,7 @@ public:
 
     void DrawWorldTransparencyRun( std::span<const TransparentItem> items, EWorldTransparencyVariant variant );
     void DrawAlphaVobRun( std::span<const TransparentItem> items );
+    std::shared_ptr<const DE_SceneMaterial> DE_FindSceneMaterial( std::string_view name ) const;
     void DrawGhostRun( std::span<const TransparentItem> items );
     void DrawDecalRun( std::span<const TransparentItem> items );
     void DrawQuadMarkRun( std::span<const TransparentItem> items );
@@ -586,6 +588,10 @@ protected:
     Microsoft::WRL::ComPtr<ID3D11InfoQueue> DebugInfoQueue;   // debug builds only; drained per Present
     std::unique_ptr<RenderToTextureBuffer> DepthStencilBufferCopy;
     std::unique_ptr<RenderToTextureBuffer> HDRBackBufferSwap;
+    bool DE_ColorWarning = false;
+    bool DE_DepthWarning = false;
+    void DE_DrawSceneRun( std::span<const TransparentItem> items );
+    void DE_BindSceneMaterial( const DE_SceneMaterial& material, zCMaterial* surface );
 
     /** The executing graph and the handle HDRBackBuffer was imported under, for SwapHDRBackBuffer() to
         repoint. Only valid inside OnStartWorldRendering. */

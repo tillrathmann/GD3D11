@@ -115,6 +115,8 @@ namespace {
         } else if ( !model->GetDrawHandVisualsOnly() ) {
 #endif
             for ( auto const& [mat, meshes] : visual->SkeletalMeshes ) {
+                // DE: neither a point light nor the sun should reveal the camouflaged body.
+                if ( SkeletalMeshInfo::DE_GetSceneMaterial( meshes ) ) continue;
                 CasterMeshDraw draw;
                 if ( !ResolveAlphaTexture( mat, draw.AlphaTexture ) ) continue;
                 draw.Material = mat;

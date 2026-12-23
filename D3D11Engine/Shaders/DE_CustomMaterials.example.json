@@ -1,0 +1,10 @@
+{
+    "materials": [
+        {
+            "name": "DE_CHAMELEON",
+            "scene_sampling": true,
+            "ps": "DE_PS_Refraction.hlsl",
+            "ps_params": [30, 35]
+        }
+    ]
+}

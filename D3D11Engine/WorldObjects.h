@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "GfxTexture.h"
+#include "DE_SceneMaterial.h"
 #include "zTypes.h"
 #include "ConstantBufferStructs.h"
 #include "BaseShadowedPointLight.h"
@@ -250,6 +251,14 @@ struct QuadMarkInfo {
 /** Holds information about a skeletal mesh */
 class zCMeshSoftSkin;
 struct SkeletalMeshInfo {
+    // DE: set during extraction, shared by every draw in this material group.
+    std::shared_ptr<const DE_SceneMaterial> DE_Scene;
+    static const DE_SceneMaterial* DE_GetSceneMaterial( const std::vector<std::unique_ptr<SkeletalMeshInfo>>& meshes ) {
+        // An established slot cannot be removed while extracted meshes exist.
+        // Shadow workers only inspect its identity, never mutable shader fields.
+        return meshes.empty() ? nullptr : meshes.front()->DE_Scene.get();
+    }
+
     SkeletalMeshInfo() = default;
     SkeletalMeshInfo(SkeletalMeshInfo&& other) = default;
     SkeletalMeshInfo& operator=( SkeletalMeshInfo&& ) = default;

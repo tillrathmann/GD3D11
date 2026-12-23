@@ -328,12 +328,14 @@ struct MaterialInfo {
 
     PShaderID PixelShader;
     EMaterialType MaterialType;
+    std::shared_ptr<const struct DE_SceneMaterial> DE_Scene;
     Buffer buffer;
 
     bool IsSame(const MaterialInfo* other ) const {
         if ( other == nullptr ) return false;
         return PixelShader == other->PixelShader
             && MaterialType == other->MaterialType
+            && DE_Scene == other->DE_Scene
             && buffer == other->buffer;
     }
 };

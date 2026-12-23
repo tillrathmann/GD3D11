@@ -160,6 +160,8 @@ namespace {
                 if ( !names.insert( NormalizeCustomMaterialName( definition.name ) ).second )
                     return Fail( "duplicate material name '" + definition.name + "'" );
                 if ( definition.pixelShader.empty() ) return Fail( "material '" + definition.name + "' is missing 'ps'" );
+                if ( definition.DE_Scene && !definition.vertexShader.empty() )
+                    return Fail( "scene material '" + definition.name + "' must use the original vertex shader" );
                 if ( definition.textures.size() > 10 )
                     return Fail( "material '" + definition.name + "' uses more than 10 custom textures (slots t32-t41)" );
                 if ( definition.pixelShaderParameters.size() > 16384 )
@@ -172,6 +174,7 @@ namespace {
         }
 
         bool ParseMaterial( CustomMaterialDefinition& definition ) {
+            bool sceneSpecified = false;
             if ( !Expect( TokenKind::ObjectOpen, "expected a material object" ) ) return false;
             while ( m_Token.kind != TokenKind::ObjectClose ) {
                 if ( m_Token.kind == TokenKind::End ) return Fail( "unexpected end of file in material object" );
@@ -186,6 +189,14 @@ namespace {
                     if ( !ReadText( definition.vertexShader, "expected a vertex-shader include path" ) ) return false;
                 } else if ( key == "ps" ) {
                     if ( !ReadText( definition.pixelShader, "expected a pixel-shader include path" ) ) return false;
+                } else if ( key == "scene_sampling" || key == "scene" ) {
+                    // DE: scene is the original spelling. Never let key order decide the result.
+                    if ( sceneSpecified ) return Fail( "duplicate scene_sampling option (including scene)" );
+                    sceneSpecified = true;
+                    std::string value;
+                    if ( !ReadText( value, "expected true or false for 'scene_sampling'" ) ) return false;
+                    if ( value != "true" && value != "false" ) return Fail( "expected true or false for 'scene_sampling'" );
+                    definition.DE_Scene = value == "true";
                 } else if ( key == "ps_params" ) {
                     if ( !ParseFloatArray( definition.pixelShaderParameters ) ) return false;
                 } else if ( key == "textures" ) {

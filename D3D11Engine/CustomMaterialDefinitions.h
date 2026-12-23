@@ -10,6 +10,7 @@ struct CustomMaterialDefinition {
     std::string pixelShader;
     std::vector<float> pixelShaderParameters;
     std::vector<std::string> textures;
+    bool DE_Scene = false; // Opt into the late pass with "scene_sampling": true (legacy "scene").
 };
 
 /** Parses the CustomMaterials.json format we (Ragnarok Entertainment / Diccuric) defined in our

@@ -6,6 +6,10 @@
 #include "D3D11GShader.h"
 #include "D3D11CShader.h"
 #include "CustomMaterialDefinitions.h"
+#include "DE_SceneMaterial.h"
+#include <atomic>
+#include <thread>
+#include <shared_mutex>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -62,7 +66,12 @@ public:
     bool GetBasePShaderID( const std::shared_ptr<D3D11PShader>& shader, PShaderID& id ) const;
     bool ApplyCustomMaterial( std::string_view materialName, VShaderID baseVS, PShaderID basePS,
         std::shared_ptr<D3D11VShader>& activeVS, std::shared_ptr<D3D11PShader>& activePS );
-    void ReloadCustomMaterials();
+    // DE: input and UI callbacks post requests, never mutate a slot during a draw.
+    void DE_RequestMaterialReload() { DE_ReloadPending.store( true ); }
+    bool DE_IsRenderThread() const { return std::this_thread::get_id() == DE_RenderThread; }
+    std::shared_ptr<const DE_SceneMaterial> DE_FindSceneMaterial( std::string_view name ) const;
+    void DE_BindCustomResources( CustomMaterialRuntime* material, PShaderID basePS,
+        const std::shared_ptr<D3D11PShader>& activePS, const std::shared_ptr<D3D11VShader>& activeVS = {} );
 
 private:
     // Uncached compile; outDeps, when non-null, receives every #include resolved.
@@ -102,11 +111,19 @@ private:
     std::mutex _CShaderMutex;
 
     /** Shader categories to reload next frame (OR-ed together from multiple calls) */
-    ShaderCategory ShaderCategoriesToReloadNextFrame;
+    std::atomic<uint32_t> ShaderCategoriesToReloadNextFrame{ 0 };
+    std::atomic_bool DE_ReloadPending{ false };
+    const std::thread::id DE_RenderThread = std::this_thread::get_id();
+    void ReloadCustomMaterials();
 
     /** ShaderRegistry::ComputeSourceTreeStamp, taken once per LoadShaders pass */
     uint64_t m_SourceTreeStamp = 0;
 
+    // Extraction workers only acquire handles. Contents are read and replaced on the render thread.
+    mutable std::shared_mutex DE_SceneLock;
+    // Also latch misses. A mesh built without a slot cannot gain one on hot reload.
+    mutable std::atomic_bool DE_LayoutInUse{ false };
+    std::unordered_map<std::string, std::shared_ptr<DE_SceneMaterial>> DE_SceneSlots;
     std::unordered_map<std::string, CustomMaterialRuntime> m_CustomMaterials;
     std::unordered_map<std::string, std::unordered_map<size_t, std::shared_ptr<D3D11VShader>>> m_CustomVShaders;
     std::unordered_map<std::string, std::unordered_map<size_t, std::shared_ptr<D3D11PShader>>> m_CustomPShaders;

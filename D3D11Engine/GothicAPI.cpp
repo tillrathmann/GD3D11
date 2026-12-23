@@ -6017,6 +6017,8 @@ MaterialInfo* GothicAPI::GetMaterialInfoFrom(void* any, std::string_view materia
     auto info = std::make_unique<MaterialInfo>();
     if ( any ) {
         info->LoadFromFile( materialName );
+        if ( auto* dx11 = TryAsD3D11Engine( Engine::GraphicsEngine ) )
+            info->DE_Scene = dx11->DE_FindSceneMaterial( materialName );
         if ( materialName.find( "FULLALPHA" ) != std::string_view::npos ) {
             info->MaterialType = MaterialInfo::MT_FullAlpha;
         }

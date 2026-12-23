@@ -22,6 +22,7 @@ enum class ETransparentKind : uint8_t {
     Decal,          // unlit (blended) decal vob
     QuadMark,       // blood / spell ground marks, all blend modes
     PolyStrip,      // weapon trails, barrier lightning
+    DE_SceneSkin,  // DE: skinned body, interleaved with transparent foregrounds
     Count
 };
 
@@ -39,6 +40,7 @@ struct TransparentItem {
     uint32_t PayloadIndex;          // index into the payload vector of this Kind
     ETransparentKind Kind;
     uint8_t SubKind;
+    uint8_t DE_SceneInputs = 0; // Color, depth and/or frame data. Uses existing structure padding.
 };
 
 struct TransparentWorldMesh {
@@ -68,14 +70,15 @@ public:
     /** Drops last frame's contents, keeping all capacity. */
     void BeginFrame();
 
-    void AddWorldMesh( float distanceSq, EWorldTransparencyVariant variant, const MeshKey& key, MeshInfo* mesh );
-    void AddAlphaVob( float distanceSq, uint32_t batchIndex, uint32_t instanceIndex, uint32_t batchKey );
+    void AddWorldMesh( float distanceSq, EWorldTransparencyVariant variant, const MeshKey& key, MeshInfo* mesh, uint8_t deInputs = 0 );
+    void AddAlphaVob( float distanceSq, uint32_t batchIndex, uint32_t instanceIndex, uint32_t batchKey, uint8_t deInputs = 0 );
 
     /** For backends keeping a kind's data in their own arrays (D3D12). Read back with GetIndices;
         the typed getters do not apply to items added this way. */
     void AddIndexed( float distanceSq, ETransparentKind kind, uint8_t subKind,
         uint32_t index0, uint32_t index1, uint32_t batchKey );
 
+    void DE_AddSceneSkin( SkeletalVobInfo* vob, uint8_t deInputs );
     void AddGhost( float distanceSq, uint32_t transparencyVobIndex );
     void AddDecal( float distanceSq, zCVob* vob );
     void AddQuadMark( float distanceSq, zCQuadMark* mark, const QuadMarkInfo* info );
@@ -97,7 +100,10 @@ public:
             const ETransparentKind kind = Items[i].Kind;
             const uint8_t subKind = Items[i].SubKind;
             size_t end = i + 1;
-            while ( end < Items.size() && Items[end].Kind == kind && Items[end].SubKind == subKind ) {
+            while ( end < Items.size() && Items[end].Kind == kind && Items[end].SubKind == subKind &&
+                // DE: one pre-run snapshot for the union of inputs, even with multiple materials.
+                // Effects in one run cannot sample each other. A normal draw always splits it.
+                (Items[end].DE_SceneInputs != 0) == (Items[i].DE_SceneInputs != 0) ) {
                 ++end;
             }
             emit( kind, subKind, std::span<const TransparentItem>( Items.data() + i, end - i ) );
@@ -110,6 +116,9 @@ public:
     const TransparentWorldMesh& GetWorldMesh( const TransparentItem& item ) const { return WorldMeshes[item.PayloadIndex]; }
     const TransparentAlphaVob& GetAlphaVob( const TransparentItem& item ) const { return AlphaVobs[item.PayloadIndex]; }
     const TransparentAlphaVob& GetIndices( const TransparentItem& item ) const { return AlphaVobs[item.PayloadIndex]; }
+    std::span<SkeletalVobInfo* const> DE_LateSkins() const { return DE_SceneSkins; }
+    bool DE_IsLateSkin( SkeletalVobInfo* vob ) const;
+    SkeletalVobInfo* DE_GetSceneSkin( const TransparentItem& item ) const { return DE_SceneSkins[item.PayloadIndex]; }
     uint32_t GetGhostIndex( const TransparentItem& item ) const { return GhostIndices[item.PayloadIndex]; }
     zCVob* GetDecal( const TransparentItem& item ) const { return Decals[item.PayloadIndex]; }
     const TransparentQuadMark& GetQuadMark( const TransparentItem& item ) const { return QuadMarks[item.PayloadIndex]; }
@@ -127,6 +136,7 @@ private:
     std::vector<TransparentWorldMesh> WorldMeshes;
     std::vector<TransparentAlphaVob> AlphaVobs;
     std::vector<uint32_t> GhostIndices;
+    std::vector<SkeletalVobInfo*> DE_SceneSkins;
     std::vector<zCVob*> Decals;
     std::vector<TransparentQuadMark> QuadMarks;
     std::vector<TransparentPolyStrip> PolyStrips;
